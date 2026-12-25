@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Взлом сейфа</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Russo+One&display=swap" rel="stylesheet">
+
+<style>
+/* ============ БАЗА ============ */
+:root{
+  --bg: #04060c;
+  --cyan: #00e5ff;
+  --cyan-soft: rgba(0,229,255,.35);
+  --green: #39ff14;
+  --red: #ff2d55;
+  --amber: #ffb020;
+  --text: #d7efff;
+  --mono: 'JetBrains Mono', 'Courier New', monospace;
+  --display: 'Russo One', 'JetBrains Mono', sans-serif;
+}
+*{ box-sizing: border-box; }
+html, body{ min-height: 100%; }
+body{
+  margin: 0;
+  padding: 0;
+  background:
+    radial-gradient(1100px 700px at 50% -12%, rgba(0,120,180,.28), transparent 60%),
+    radial-gradient(900px 600px at 50% 115%, rgba(0,80,140,.18), transparent 60%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.55;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ============ ФОНОВЫЕ СЛОИ ============ */
+#bgCanvas{
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: 0; pointer-events: none; display: block;
+}
+#confettiCanvas{
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  z-index: 65; pointer-events: none; display: block;
+}
+.scanlines{
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(0,0,0,.32) 0px,
+    rgba(0,0,0,.32) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  opacity: .55;
+  mix-blend-mode: multiply;
+}
+.scanlines::after{
+  content: '';
+  position: absolute; left: 0; right: 0; height: 130px;
+  background: linear-gradient(180deg, transparent, rgba(0,229,255,.08), transparent);
+  animation: scanMove 8s linear infinite;
+}
+@keyframes scanMove{
+  from{ top: -150px; }
+  to{ top: 105%; }
+}
+
+/* ============ ОБЁРТКА ============ */
+.app{
+  position: relative; z-index: 2;
+  max-width: 1000px; margin: 0 auto;
+  padding: clamp(14px, 2.5vw, 28px) clamp(12px, 3vw, 24px) 70px;
+}
+
+/* ============ ЗАГОЛОВОК ============ */
+.top{ text-align: center; margin-bottom: 6px; }
+.title{
+  font-family: var(--display);
+  font-size: clamp(28px, 6.2vw, 56px);
+  margin: 0;
+  letter-spacing: 2px;
+  color: #eafcff;
+  text-shadow:
+    0 0 8px var(--cyan),
+    0 0 22px rgba(0,229,255,.75),
+    0 0 60px rgba(0,120,255,.5);
+  animation: flicker 5s infinite;
+}
+@keyframes flicker{
+  0%, 18%, 22%, 25%, 53%, 57%, 100%{ opacity: 1; }
+  20%, 24%, 55%{ opacity: .55; }
+}
+.subtitle{
+  margin: 8px 0 0;
+  font-size: clamp(12px, 1.8vw, 15px);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #7fd7ff;
+  text-shadow: 0 0 10px rgba(0,229,255,.4);
+}
+
+/* ============ СЕЙФ ============ */
+.safe-wrap{ display: flex; justify-content: center; margin: 20px 0 8px; }
+
+.safe{
+  position: relative;
+  width: min(430px, 92vw);
+  perspective: 1600px;
+}
+
+/* Внутренности сейфа (видны при открытии) */
+.safe-inner{
+  position: absolute; inset: 0; z-index: 1;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 45%, #0d3a3a, #041014 70%);
+  border: 2px solid rgba(57,255,20,.35);
+  box-shadow: inset 0 0 70px rgba(57,255,20,.15), 0 0 40px rgba(57,255,20,.15);
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.vault-light{
+  position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(57,255,20,.35), transparent 62%);
+  animation: vaultPulse 2.4s ease-in-out infinite;
+}
+@keyframes vaultPulse{
+  0%,100%{ opacity: .45; }
+  50%{ opacity: 1; }
+}
+.vault-note{
+  position: relative;
+  font-family: var(--display);
+  font-size: 20px;
+  letter-spacing: 4px;
+  color: #b6ffb0;
+  text-shadow: 0 0 18px rgba(57,255,20,.85);
+}
+
+/* Дверца */
+.safe-door{
+  position: relative; z-index: 2;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  transition: transform 1.25s cubic-bezier(.2,.85,.2,1), filter .5s;
+  border-radius: 22px;
+  border: 2px solid var(--cyan-soft);
+  padding: 16px;
+  background:
+    radial-gradient(circle at 16px 16px, #9fb4c9 0 3.5px, #3a4b5e 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 16px) 16px, #9fb4c9 0 3.5px, #3a4b5e 4px, transparent 5px),
+    radial-gradient(circle at 16px calc(100% - 16px), #9fb4c9 0 3.5px, #3a4b5e 4px, transparent 5px),
+    radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), #9fb4c9 0 3.5px, #3a4b5e 4px, transparent 5px),
+    linear-gradient(160deg, #1a2534, #0a111a 60%);
+  box-shadow:
+    0 0 0 6px rgba(0,229,255,.05),
+    0 0 44px rgba(0,229,255,.22),
+    inset 0 0 44px rgba(0,0,0,.65);
+}
+.safe.open .safe-door{
+  transform: rotateY(-108deg);
+  filter: brightness(.7);
+  pointer-events: none;
+}
+
+.door-label{
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #7fd7ff;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  opacity: .85;
+}
+
+/* Ячейки кода */
+.display{
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.cell{
+  height: clamp(54px, 13vw, 68px);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #06131a, #020709);
+  border: 2px solid rgba(0,229,255,.35);
+  box-shadow: inset 0 0 18px rgba(0,229,255,.15);
+  font-family: var(--mono);
+  font-size: clamp(26px, 7vw, 36px);
+  font-weight: 800;
+  color: var(--cyan);
+  text-shadow: 0 0 10px var(--cyan), 0 0 26px rgba(0,229,255,.6);
+  user-select: none;
+}
+.cell.placeholder{
+  color: rgba(0,229,255,.28);
+  text-shadow: none;
+}
+.cell.filled{
+  animation: pop .18s ease-out;
+}
+@keyframes pop{
+  from{ transform: scale(1.18); }
+  to{ transform: scale(1); }
+}
+
+/* Клавиатура */
+.keypad{
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.key{
+  border: 1px solid rgba(0,229,255,.3);
+  background: linear-gradient(180deg, #0e1c28, #07111a);
+  color: #bff4ff;
+  font-family: var(--mono);
+  font-size: clamp(20px, 5vw, 24px);
+  font-weight: 700;
+  border-radius: 12px;
+  padding: clamp(10px, 2.6vw, 14px) 0;
+  cursor: pointer;
+  user-select: none;
+  transition: transform .08s, box-shadow .15s, background .15s;
+  box-shadow: 0 3px 0 rgba(0,0,0,.55), inset 0 0 12px rgba(0,229,255,.06);
+}
+.key:hover{
+  background: linear-gradient(180deg, #122a3a, #081420);
+  box-shadow: 0 0 14px rgba(0,229,255,.35);
+}
+.key:active{
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0,0,0,.55);
+}
+.key-fn{ color: #ffd27a; border-color: rgba(255,176,32,.4); }
+
+/* Кнопка взлома */
+.hack-btn{
+  margin-top: 12px;
+  width: 100%;
+  padding: clamp(12px, 3vw, 16px);
+  border: none;
+  border-radius: 14px;
+  font-family: var(--display);
+  font-size: clamp(15px, 3.6vw, 19px);
+  letter-spacing: 2px;
+  color: #00110c;
+  background: linear-gradient(180deg, #39ff14, #0aa832);
+  box-shadow: 0 0 22px rgba(57,255,20,.45), 0 4px 0 #067a1e;
+  cursor: pointer;
+  transition: transform .08s, filter .2s, box-shadow .2s;
+}
+.hack-btn:hover:not(:disabled){
+  box-shadow: 0 0 30px rgba(57,255,20,.7), 0 4px 0 #067a1e;
+}
+.hack-btn:active:not(:disabled){
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #067a1e;
+}
+.hack-btn:disabled{
+  filter: grayscale(1) brightness(.55);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.errors{
+  margin-top: 10px;
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 1px;
+  color: #ff9db0;
+}
+.errors b{
+  color: var(--red);
+  text-shadow: 0 0 10px var(--red);
+}
+
+/* Тряска и вспышка при ошибке */
+@keyframes shake{
+  0%,100%{ transform: translateX(0); }
+  20%{ transform: translateX(-6px); }
+  40%{ transform: translateX(6px); }
+  60%{ transform: translateX(-4px); }
+  80%{ transform: translateX(4px); }
+}
+.safe-door.shake{ animation: shake .5s; }
+
+@keyframes errflash{
+  0%,100%{ box-shadow: 0 0 44px rgba(0,229,255,.22); }
+  50%{
+    box-shadow: 0 0 50px rgba(255,45,85,.85), inset 0 0 50px rgba(255,45,85,.35);
+    border-color: var(--red);
+  }
+}
+.safe-door.errflash{ animation: errflash .55s 2; }
+
+/* ============ ПОДСКАЗКА ============ */
+.hint{
+  display: none;
+  margin: 16px auto 0;
+  max-width: 640px;
+  text-align: center;
+  padding: 12px 18px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255,176,32,.6);
+  background: rgba(255,176,32,.08);
+  color: #ffd27a;
+  font-size: 16px;
+  box-shadow: 0 0 24px rgba(255,176,32,.15);
+  animation: hintPulse 1.8s ease-in-out infinite;
+}
+.hint.show{ display: block; }
+@keyframes hintPulse{
+  0%,100%{ box-shadow: 0 0 12px rgba(255,176,32,.15); }
+  50%{ box-shadow: 0 0 30px rgba(255,176,32,.45); }
+}
+
+/* ============ ЗАГАДКИ ============ */
+.section-title{
+  margin: 28px 0 14px;
+  text-align: center;
+  font-family: var(--display);
+  font-size: clamp(13px, 2.4vw, 17px);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: #9fe8ff;
+  text-shadow: 0 0 12px rgba(0,229,255,.6);
+}
+.riddles{
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.card{
+  position: relative;
+  padding: 18px 18px 18px 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(0,229,255,.22);
+  background: linear-gradient(160deg, rgba(12,24,38,.92), rgba(4,9,16,.94));
+  box-shadow: inset 0 0 26px rgba(0,229,255,.05), 0 8px 26px rgba(0,0,0,.55);
+  font-size: 16.5px;
+  line-height: 1.55;
+  color: #d9ecff;
+  overflow: hidden;
+  animation: cardIn .5s backwards;
+  transition: border-color .25s, transform .25s, box-shadow .25s;
+}
+.card:hover{
+  border-color: rgba(0,229,255,.55);
+  box-shadow: 0 0 24px rgba(0,229,255,.18), inset 0 0 30px rgba(0,229,255,.08);
+  transform: translateY(-2px);
+}
+.card::before{
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, var(--cyan), rgba(0,229,255,0));
+}
+.card-label{
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #7fd7ff;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  opacity: .9;
+}
+.card-text{ margin: 0; }
+
+@keyframes cardIn{
+  from{ opacity: 0; transform: translateY(16px) scale(.98); }
+  to{ opacity: 1; transform: none; }
+}
+
+/* ============ ОВЕРЛЕЙ БЛОКИРОВКИ ============ */
+.overlay{
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(1,2,5,.86);
+  backdrop-filter: blur(3px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .35s;
+}
+.overlay.show{ opacity: 1; pointer-events: auto; }
+
+.lock-box{
+  width: min(540px, 94vw);
+  border: 2px solid var(--red);
+  border-radius: 18px;
+  padding: 22px;
+  text-align: center;
+  background: linear-gradient(160deg, #16060a, #070305);
+  box-shadow: 0 0 30px rgba(255,45,85,.5), inset 0 0 44px rgba(255,45,85,.12);
+  animation: lockPulse 1.8s infinite;
+}
+@keyframes lockPulse{
+  0%,100%{ box-shadow: 0 0 22px rgba(255,45,85,.4), inset 0 0 44px rgba(255,45,85,.1); }
+  50%{ box-shadow: 0 0 46px rgba(255,45,85,.8), inset 0 0 44px rgba(255,45,85,.2); }
+}
+.lock-title{
+  font-family: var(--display);
+  font-size: clamp(18px, 4vw, 27px);
+  letter-spacing: 1px;
+  color: #ff5b78;
+  text-shadow: 0 0 12px var(--red);
+}
+.lock-sub{
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #ff9db0;
+}
+.lock-timer{
+  margin: 18px 0 8px;
+  font-family: var(--mono);
+  font-size: clamp(46px, 11vw, 76px);
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: #fff;
+  text-shadow: 0 0 18px var(--red), 0 0 44px rgba(255,45,85,.8);
+}
+.lock-bar{
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,45,85,.4);
+  overflow: hidden;
+}
+.lock-bar > i{
+  display: block; height: 100%; width: 100%;
+  background: linear-gradient(90deg, #ff2d55, #ff9d00);
+  box-shadow: 0 0 14px var(--red);
+  transition: width .3s linear;
+}
+.lock-logs{
+  margin-top: 16px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 118px;
+  color: #9fe8ff;
+  overflow: hidden;
+}
+.lock-logs .log{
+  animation: logIn .35s both;
+  word-break: break-word;
+}
+.lock-logs .sys{ color: #7fd7ff; }
+.lock-logs .warn{ color: #ffb020; }
+.lock-logs .info{ color: #c9b6ff; }
+.lock-logs .err{ color: #ff5b78; }
+@keyframes logIn{
+  from{ opacity: 0; transform: translateY(6px); }
+  to{ opacity: 1; transform: none; }
+}
+
+/* ============ ПЕРГАМЕНТ ============ */
+.parchment-wrap{
+  position: fixed; inset: 0; z-index: 70;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(0,0,0,.55);
+  backdrop-filter: blur(2px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .45s;
+}
+.parchment-wrap.show{ opacity: 1; pointer-events: auto; }
+
+.parchment-col{
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+
+.parchment{
+  position: relative;
+  width: min(520px, 92vw);
+  padding: 38px 30px 34px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(140,95,30,.28), transparent 42%),
+    radial-gradient(circle at 84% 88%, rgba(140,95,30,.22), transparent 46%),
+    repeating-linear-gradient(90deg, rgba(120,90,40,.06) 0 2px, transparent 2px 5px),
+    linear-gradient(155deg, #f7e8c2, #ecd7a2 52%, #e0c88c);
+  color: #3a2607;
+  font-family: var(--display);
+  font-size: clamp(20px, 4.4vw, 32px);
+  text-align: center;
+  line-height: 1.35;
+  letter-spacing: .5px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.7), inset 0 0 80px rgba(120,80,20,.28);
+  transform: rotate(-2.2deg) scale(.86);
+  transition: transform .55s cubic-bezier(.34,1.56,.64,1);
+  clip-path: polygon(
+    1% 4%, 5% 0%, 28% 2%, 52% 0.5%, 78% 2.5%, 97% 0%, 100% 7%,
+    98.5% 32%, 100% 56%, 97.5% 82%, 100% 97%, 92% 100%,
+    68% 98%, 41% 100%, 16% 98%, 2% 100%, 0% 90%, 2.5% 66%,
+    0% 40%, 2% 18%
+  );
+}
+.parchment-wrap.show .parchment{
+  transform: rotate(-2.2deg) scale(1);
+}
+.parchment-text{
+  text-shadow: 0 1px 0 rgba(255,255,255,.6);
+}
+
+.restart-btn{
+  margin-top: 8px;
+  padding: 14px 28px;
+  border-radius: 14px;
+  border: 2px solid var(--cyan);
+  background: rgba(0,229,255,.1);
+  color: #dff8ff;
+  font-family: var(--display);
+  font-size: clamp(14px, 3vw, 18px);
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  box-shadow: 0 0 18px rgba(0,229,255,.35), inset 0 0 18px rgba(0,229,255,.12);
+  transition: transform .12s, box-shadow .2s, background .2s;
+}
+.restart-btn:hover{
+  background: rgba(0,229,255,.2);
+  box-shadow: 0 0 32px rgba(0,229,255,.65);
+}
+.restart-btn:active{
+  transform: translateY(2px);
+}
+
+/* ============ АДАПТИВ ============ */
+@media (max-width: 680px){
+  .riddles{ grid-template-columns: 1fr; }
+  .card{ font-size: 16px; padding: 16px 16px 16px 20px; }
+}
+@media (max-width: 380px){
+  .cell{ height: 48px; font-size: 24px; }
+  .key{ font-size: 20px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Фоновый снег и конфетти -->
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+<canvas id="confettiCanvas" aria-hidden="true"></canvas>
+<div class="scanlines" aria-hidden="true"></div>
+
+<main class="app">
+  <header class="top">
+    <h1 class="title">ВЗЛОМ СЕЙФА</h1>
+    <p class="subtitle">Терминал доступа · Стальной сейф · 4 цифры</p>
+  </header>
+
+  <!-- Сейф -->
+  <section class="safe-wrap">
+    <div class="safe" id="safe">
+      <div class="safe-inner" aria-hidden="true">
+        <div class="vault-light"></div>
+        <div class="vault-note">ОТКРЫТО</div>
+      </div>
+
+      <div class="safe-door" id="safeDoor">
+        <div class="door-label">Введите код</div>
+
+        <div class="display" id="display">
+          <div class="cell placeholder">·</div>
+          <div class="cell placeholder">·</div>
+          <div class="cell placeholder">·</div>
+          <div class="cell placeholder">·</div>
+        </div>
+
+        <div class="keypad" id="keypad">
+          <button class="key" data-key="1">1</button>
+          <button class="key" data-key="2">2</button>
+          <button class="key" data-key="3">3</button>
+          <button class="key" data-key="4">4</button>
+          <button class="key" data-key="5">5</button>
+          <button class="key" data-key="6">6</button>
+          <button class="key" data-key="7">7</button>
+          <button class="key" data-key="8">8</button>
+          <button class="key" data-key="9">9</button>
+          <button class="key key-fn" data-key="C">C</button>
+          <button class="key" data-key="0">0</button>
+          <button class="key key-fn" data-key="back">⌫</button>
+        </div>
+
+        <button class="hack-btn" id="hackBtn" disabled>ВЗЛОМАТЬ</button>
+        <div class="errors">Ошибок: <b id="errCount">0</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Подсказка после 2 ошибок -->
+  <div class="hint" id="hint">🔎 Подсказка: вторая цифра кода — 5</div>
+
+  <!-- Загадки -->
+  <div class="section-title">◆ Загадки сейфа ◆</div>
+  <section class="riddles" id="riddles"></section>
+</main>
+
+<!-- Оверлей блокировки -->
+<div class="overlay" id="lockOverlay" role="alertdialog" aria-modal="true" aria-label="Доступ запрещён">
+  <div class="lock-box">
+    <div class="lock-title">ДОСТУП ЗАПРЕЩЁН</div>
+    <div class="lock-sub">ПОПЫТКА ВЗЛОМА ЗАФИКСИРОВАНА</div>
+    <div class="lock-timer" id="lockTimer">03:00</div>
+    <div class="lock-bar"><i id="lockBar"></i></div>
+    <div class="lock-logs" id="lockLogs"></div>
+  </div>
+</div>
+
+<!-- Пергамент (победа) -->
+<div class="parchment-wrap" id="parchmentWrap">
+  <div class="parchment-col">
+    <div class="parchment">
+      <div class="parchment-text">В туфле подарок, поищи</div>
+    </div>
+    <button class="restart-btn" id="restartBtn">ПРОЙТИ ЗАНОВО</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   КОНСТАНТЫ
+   ========================================================= */
+const CODE = '2510';
+const LOCK_MS = 180000; // 3 минуты
+
+/* Ключи localStorage */
+const LS = {
+  get(k, def){ try { const v = localStorage.getItem(k); return v === null ? def : v; } catch(e){ return def; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+/* Загадки (ответы используются только для сверки, в DOM не выводятся) */
+const RIDDLES = [
+  {
+    text: 'Сколько пар каждой твари взял с собой на ковчег Моисей перед Всемирным потопом?',
+    answer: 0
+  },
+  {
+    text: 'В ящике вперемешку лежат 10 чёрных и 10 белых носков. В комнате темно, света нет. Сколько минимум носков нужно достать наугад, чтобы гарантированно получить две пары одного цвета (то есть 4 носка одного цвета)?',
+    answer: 5
+  },
+  {
+    text: 'Заходишь в комнату: на кровати лежат 2 пёсика, 4 котика, стоит жираф и 5 бегемотиков, летают 3 курицы и сидит крошечный гусь. Сколько ног в комнате?',
+    answer: 2
+  },
+  {
+    text: 'Из 3 одинаковых на вид монет одна фальшивая — она легче настоящих. У вас есть чашечные весы без гирь. За сколько минимум взвешиваний вы гарантированно найдёте фальшивую монету?',
+    answer: 1
+  }
+];
+
+/* =========================================================
+   DOM
+   ========================================================= */
+const cells          = Array.from(document.querySelectorAll('.cell'));
+const keypad         = document.getElementById('keypad');
+const hackBtn        = document.getElementById('hackBtn');
+const errCountEl     = document.getElementById('errCount');
+const hintEl         = document.getElementById('hint');
+const safeEl         = document.getElementById('safe');
+const safeDoor       = document.getElementById('safeDoor');
+const lockOverlay    = document.getElementById('lockOverlay');
+const lockTimerEl    = document.getElementById('lockTimer');
+const lockBarEl      = document.getElementById('lockBar');
+const lockLogsEl     = document.getElementById('lockLogs');
+const parchmentWrap  = document.getElementById('parchmentWrap');
+const restartBtn     = document.getElementById('restartBtn');
+const riddlesEl      = document.getElementById('riddles');
+
+/* =========================================================
+   СОСТОЯНИЕ
+   ========================================================= */
+let current   = '';      // введённые цифры
+let errors    = 0;       // количество ошибок
+let lockUntil = 0;       // timestamp окончания блокировки
+let opened    = false;   // сейф открыт (победа)
+
+let lockTick  = null;
+let logTimer  = null;
+let logIndex  = 0;
+
+/* =========================================================
+   ЗВУК (Web Audio API)
+   ========================================================= */
+let actx = null;
+
+function getAudio(){
+  if (actx) {
+    if (actx.state === 'suspended') actx.resume().catch(()=>{});
+    return actx;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  try { actx = new AC(); } catch(e){ return null; }
+  return actx;
+}
+
+function tone(freq, dur, type, vol, when, slideTo){
+  const ctx = getAudio();
+  if (!ctx) return;
+  type = type || 'square';
+  vol = vol == null ? 0.06 : vol;
+  when = when || 0;
+
+  const t0 = ctx.currentTime + when;
+  const osc = ctx.createOscillator();
+  const g = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo != null) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+  }
+
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+  osc.connect(g);
+  g.connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.06);
+}
+
+function playDigit(i){
+  const freqs = [620, 700, 790, 880];
+  tone(freqs[Math.min(i, 3)], 0.07, 'square', 0.045);
+}
+function playClick(){ tone(240, 0.05, 'triangle', 0.06, 0, 160); }
+function playBack(){ tone(300, 0.06, 'sawtooth', 0.04, 0, 170); }
+
+function playError(){
+  // Сирена: чередование двух тонов + низкий гул
+  for (let i = 0; i < 4; i++){
+    const up = i % 2 === 0;
+    tone(up ? 460 : 720, 0.22, 'sawtooth', 0.07, i * 0.24, up ? 900 : 360);
+  }
+  tone(70, 0.85, 'sine', 0.16, 0);
+}
+
+function playSuccess(){
+  // Триумфальная арпеджио
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+  notes.forEach((f, i) => tone(f, 0.28, 'triangle', 0.075, i * 0.11));
+  tone(1568, 1.1, 'sine', 0.05, 0.55);
+  // Низкий гул открытия двери
+  tone(90, 1.2, 'sawtooth', 0.05, 0.05, 55);
+}
+
+function playPaper(){
+  tone(880, 0.12, 'sine', 0.05);
+  tone(1174.66, 0.25, 'sine', 0.045, 0.1);
+}
+
+/* Пробуждаем аудио по первому взаимодействию */
+document.addEventListener('pointerdown', () => { getAudio(); }, { once: true });
+document.addEventListener('keydown', () => { getAudio(); }, { once: true });
+
+/* =========================================================
+   ФОНОВЫЙ СНЕГ (canvas)
+   ========================================================= */
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+
+let bgW = 0, bgH = 0;
+let bgDpr = Math.min(window.devicePixelRatio || 1, 2);
+let flakes = [];
+
+function resizeBg(){
+  bgW = window.innerWidth;
+  bgH = window.innerHeight;
+
+  bgCanvas.width  = Math.floor(bgW * bgDpr);
+  bgCanvas.height = Math.floor(bgH * bgDpr);
+  bgCanvas.style.width = bgW + 'px';
+  bgCanvas.style.height = bgH + 'px';
+
+  bgCtx.setTransform(bgDpr, 0, 0, bgDpr, 0, 0);
+  initFlakes();
+}
+
+function initFlakes(){
+  const count = Math.round(Math.min(150, Math.max(45, (bgW * bgH) / 23000)));
+  flakes = [];
+  for (let i = 0; i < count; i++){
+    flakes.push(makeFlake(Math.random() * bgH));
+  }
+}
+
+function makeFlake(y){
+  return {
+    x: Math.random() * bgW,
+    y: y == null ? -10 : y,
+    r: 0.8 + Math.random() * 2.4,
+    vy: 0.35 + Math.random() * 1.1,
+    vx: (Math.random() - 0.5) * 0.4,
+    phase: Math.random() * Math.PI * 2,
+    phSpd: 0.005 + Math.random() * 0.012,
+    alpha: 0.25 + Math.random() * 0.55
+  };
+}
+
+function snowLoop(){
+  bgCtx.clearRect(0, 0, bgW, bgH);
+
+  for (const f of flakes){
+    f.y += f.vy;
+    f.phase += f.phSpd;
+    f.x += f.vx + Math.sin(f.phase) * 0.4;
+
+    if (f.y > bgH + 10){ f.y = -10; f.x = Math.random() * bgW; }
+    if (f.x < -10) f.x = bgW + 10;
+    if (f.x > bgW + 10) f.x = -10;
+
+    bgCtx.beginPath();
+    bgCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = 'rgba(190, 236, 255, ' + f.alpha + ')';
+    bgCtx.shadowColor = 'rgba(120, 220, 255, 0.9)';
+    bgCtx.shadowBlur = 6;
+    bgCtx.fill();
+  }
+
+  bgCtx.shadowBlur = 0;
+  requestAnimationFrame(snowLoop);
+}
+
+/* =========================================================
+   КОНФЕТТИ (canvas)
+   ========================================================= */
+const confCanvas = document.getElementById('confettiCanvas');
+const confCtx = confCanvas.getContext('2d');
+
+let confW = 0, confH = 0;
+let confDpr = Math.min(window.devicePixelRatio || 1, 2);
+let confPieces = [];
+let confRunning = false;
+
+function resizeConf(){
+  confW = window.innerWidth;
+  confH = window.innerHeight;
+
+  confCanvas.width  = Math.floor(confW * confDpr);
+  confCanvas.height = Math.floor(confH * confDpr);
+  confCanvas.style.width = confW + 'px';
+  confCanvas.style.height = confH + 'px';
+
+  confCtx.setTransform(confDpr, 0, 0, confDpr, 0, 0);
+}
+
+function launchConfetti(){
+  resizeConf();
+
+  const colors = ['#00e5ff','#39ff14','#ffe066','#ff2d55','#a855f7','#ffffff','#ffb020'];
+
+  for (let i = 0; i < 170; i++){
+    confPieces.push({
+      x: Math.random() * confW,
+      y: -30 - Math.random() * confH * 0.5,
+      vx: (Math.random() - 0.5) * 3.2,
+      vy: 1.5 + Math.random() * 4,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.35,
+      w: 5 + Math.random() * 8,
+      h: 8 + Math.random() * 12,
+      color: colors[(Math.random() * colors.length) | 0]
+    });
+  }
+
+  if (!confRunning){
+    confRunning = true;
+    requestAnimationFrame(confLoop);
+  }
+}
+
+function confLoop(){
+  confCtx.clearRect(0, 0, confW, confH);
+
+  for (let i = confPieces.length - 1; i >= 0; i--){
+    const p = confPieces[i];
+
+    p.vy += 0.07;
+    p.vx *= 0.995;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.rot += p.vr;
+
+    if (p.y > confH + 60){
+      confPieces.splice(i, 1);
+      continue;
+    }
+
+    confCtx.save();
+    confCtx.translate(p.x, p.y);
+    confCtx.rotate(p.rot);
+    confCtx.globalAlpha = 0.95;
+    confCtx.fillStyle = p.color;
+    confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    confCtx.restore();
+  }
+
+  if (confPieces.length > 0){
+    requestAnimationFrame(confLoop);
+  } else {
+    confRunning = false;
+    confCtx.clearRect(0, 0, confW, confH);
+  }
+}
+
+/* =========================================================
+   ПЕРЕМЕШИВАНИЕ (Fisher–Yates)
+   ========================================================= */
+function shuffle(arr){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function renderRiddles(){
+  const list = shuffle(RIDDLES.slice());
+  riddlesEl.innerHTML = '';
+
+  list.forEach((r, i) => {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.style.animationDelay = (i * 0.08) + 's';
+
+    const label = document.createElement('div');
+    label.className = 'card-label';
+    label.textContent = '◆ Загадка';
+
+    const text = document.createElement('p');
+    text.className = 'card-text';
+    text.textContent = r.text;
+
+    card.appendChild(label);
+    card.appendChild(text);
+    riddlesEl.appendChild(card);
+  });
+}
+
+/* =========================================================
+   ИНТЕРФЕЙС СЕЙФА
+   ========================================================= */
+function isLocked(){
+  return lockUntil > Date.now();
+}
+
+function renderDisplay(){
+  cells.forEach((c, i) => {
+    const ch = current[i] || '';
+    if (ch){
+      if (c.textContent !== ch){
+        c.textContent = ch;
+        c.classList.remove('placeholder');
+        c.classList.remove('filled');
+        void c.offsetWidth; // перезапуск анимации
+        c.classList.add('filled');
+      }
+    } else {
+      if (c.textContent !== '·'){
+        c.textContent = '·';
+        c.classList.add('placeholder');
+      }
+    }
+  });
+
+  hackBtn.disabled = current.length !== 4 || opened || isLocked();
+}
+
+/* Ввод */
+function handleKey(key){
+  if (opened || isLocked()) return;
+
+  if (key === 'C'){
+    if (current){ current = ''; renderDisplay(); }
+    playClick();
+    return;
+  }
+
+  if (key === 'back'){
+    if (current){ current = current.slice(0, -1); renderDisplay(); }
+    playBack();
+    return;
+  }
+
+  if (/^\d$/.test(key)){
+    if (current.length >= 4) return;
+    current += key;
+    renderDisplay();
+    playDigit(current.length - 1);
+  }
+}
+
+function submitCode(){
+  if (opened || isLocked()) return;
+  if (current.length !== 4) return;
+
+  playClick();
+
+  if (current === CODE){
+    win();
+  } else {
+    wrongAttempt();
+  }
+}
+
+/* =========================================================
+   БЛОКИРОВКА
+   ========================================================= */
+const LOG_POOL = [
+  (n) => ({ cls: 'err',  text: '[SECURITY] Неверный код. Попытка №' + n + ' зафиксирована.' }),
+  ()  => ({ cls: 'sys',  text: '[SYSTEM] Охлаждение терминала запущено...' }),
+  ()  => ({ cls: 'warn', text: '[WARN] Сотрудник охраны уже выехал (шутка, но мы записали).' }),
+  ()  => ({ cls: 'info', text: '[INFO] Пока ждёшь — перечитай загадки ещё раз.' }),
+  ()  => ({ cls: 'sys',  text: '[SYSTEM] Снег за окном усиливается. Терпение — ключ к сейфу.' }),
+  ()  => ({ cls: 'warn', text: '[WARN] Обнаружена попытка подкупить сейф. Отклонено.' }),
+  ()  => ({ cls: 'sys',  text: '[SYSTEM] Логи пишутся в трёх копиях. Мы всё видим.' }),
+  ()  => ({ cls: 'info', text: '[INFO] Подсказка: цифры кода — ответы на загадки.' })
+];
+
+function addLog(){
+  const n = errors || 1;
+  const fn = LOG_POOL[logIndex % LOG_POOL.length];
+  logIndex++;
+
+  const msg = fn(n);
+  const div = document.createElement('div');
+  div.className = 'log ' + msg.cls;
+  div.textContent = msg.text;
+  lockLogsEl.appendChild(div);
+
+  while (lockLogsEl.children.length > 5){
+    lockLogsEl.removeChild(lockLogsEl.firstChild);
+  }
+}
+
+function startLogs(){
+  lockLogsEl.innerHTML = '';
+  logIndex = 0;
+  addLog();
+
+  if (logTimer) clearInterval(logTimer);
+  logTimer = setInterval(addLog, 2400);
+}
+
+function stopLogs(){
+  if (logTimer){
+    clearInterval(logTimer);
+    logTimer = null;
+  }
+}
+
+function startLockdown(){
+  lockOverlay.classList.add('show');
+  updateLockUI();
+
+  if (lockTick) clearInterval(lockTick);
+  lockTick = setInterval(updateLockUI, 250);
+
+  startLogs();
+}
+
+function updateLockUI(){
+  const remain = Math.max(0, lockUntil - Date.now());
+
+  if (remain <= 0){
+    finishLockdown();
+    return;
+  }
+
+  const totalSec = Math.ceil(remain / 1000);
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+
+  lockTimerEl.textContent =
+    String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+
+  lockBarEl.style.width = (remain / LOCK_MS * 100) + '%';
+}
+
+function finishLockdown(){
+  if (lockTick){
+    clearInterval(lockTick);
+    lockTick = null;
+  }
+
+  lockOverlay.classList.remove('show');
+  LS.del('vault_lockUntil');
+  lockUntil = 0;
+
+  stopLogs();
+
+  current = '';
+  renderDisplay();
+}
+
+/* Неверная попытка */
+function wrongAttempt(){
+  errors++;
+  LS.set('vault_errors', String(errors));
+  errCountEl.textContent = String(errors);
+
+  if (errors >= 2){
+    hintEl.classList.add('show');
+  }
+
+  playError();
+
+  safeDoor.classList.remove('shake', 'errflash');
+  void safeDoor.offsetWidth;
+  safeDoor.classList.add('shake', 'errflash');
+
+  // Блокировка
+  lockUntil = Date.now() + LOCK_MS;
+  LS.set('vault_lockUntil', String(lockUntil));
+
+  current = '';
+  renderDisplay();
+
+  startLockdown();
+
+  setTimeout(() => {
+    safeDoor.classList.remove('shake', 'errflash');
+  }, 950);
+}
+
+/* =========================================================
+   ПОБЕДА
+   ========================================================= */
+function win(){
+  opened = true;
+
+  LS.set('vault_won', '1');
+  LS.del('vault_lockUntil');
+  lockUntil = 0;
+
+  stopLogs();
+  if (lockTick){
+    clearInterval(lockTick);
+    lockTick = null;
+  }
+
+  lockOverlay.classList.remove('show');
+  hintEl.classList.remove('show');
+
+  hackBtn.disabled = true;
+  safeEl.classList.add('open');
+
+  playSuccess();
+  launchConfetti();
+
+  setTimeout(() => {
+    parchmentWrap.classList.add('show');
+    playPaper();
+  }, 900);
+
+  setTimeout(() => {
+    launchConfetti();
+  }, 1100);
+}
+
+/* =========================================================
+   СБРОС
+   ========================================================= */
+function resetAll(){
+  LS.del('vault_errors');
+  LS.del('vault_lockUntil');
+  LS.del('vault_won');
+
+  errors = 0;
+  lockUntil = 0;
+  opened = false;
+  current = '';
+
+  errCountEl.textContent = '0';
+  hintEl.classList.remove('show');
+  safeEl.classList.remove('open');
+  parchmentWrap.classList.remove('show');
+  lockOverlay.classList.remove('show');
+
+  stopLogs();
+  if (lockTick){
+    clearInterval(lockTick);
+    lockTick = null;
+  }
+
+  renderRiddles();
+  renderDisplay();
+
+  try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch(e){}
+}
+
+/* =========================================================
+   ОБРАБОТЧИКИ
+   ========================================================= */
+keypad.addEventListener('click', (e) => {
+  const btn = e.target.closest('.key');
+  if (!btn) return;
+  handleKey(btn.dataset.key);
+});
+
+hackBtn.addEventListener('click', () => {
+  submitCode();
+});
+
+restartBtn.addEventListener('click', () => {
+  resetAll();
+});
+
+/* Физическая клавиатура */
+window.addEventListener('keydown', (e) => {
+  // Если открыт пергамент — Enter перезапускает
+  if (parchmentWrap.classList.contains('show')){
+    if (e.key === 'Enter'){
+      resetAll();
+    }
+    return;
+  }
+
+  if (opened || isLocked()) return;
+
+  if (/^[0-9]$/.test(e.key)){
+    handleKey(e.key);
+    e.preventDefault();
+    return;
+  }
+
+  if (e.key === 'Backspace'){
+    handleKey('back');
+    e.preventDefault();
+    return;
+  }
+
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'c' || e.key.toLowerCase() === 'с'){
+    handleKey('C');
+    e.preventDefault();
+    return;
+  }
+
+  if (e.key === 'Enter'){
+    submitCode();
+    e.preventDefault();
+  }
+});
+
+/* Ресайз */
+window.addEventListener('resize', () => {
+  resizeBg();
+  resizeConf();
+});
+
+/* =========================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ========================================================= */
+function init(){
+  renderRiddles();
+
+  errors = parseInt(LS.get('vault_errors', '0'), 10) || 0;
+  errCountEl.textContent = String(errors);
+
+  lockUntil = parseInt(LS.get('vault_lockUntil', '0'), 10) || 0;
+
+  const wonSaved = LS.get('vault_won', '') === '1';
+
+  if (wonSaved){
+    opened = true;
+    safeEl.classList.add('open');
+    hackBtn.disabled = true;
+    parchmentWrap.classList.add('show');
+    hintEl.classList.remove('show');
+  } else {
+    if (errors >= 2){
+      hintEl.classList.add('show');
+    }
+    if (lockUntil > Date.now()){
+      startLockdown();
+    }
+  }
+
+  renderDisplay();
+
+  resizeBg();
+  resizeConf();
+  requestAnimationFrame(snowLoop);
+}
+
+init();
+</script>
+</body>
+</html>

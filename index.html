@@ -25,8 +25,7 @@
 *{ box-sizing: border-box; }
 html, body{ min-height: 100%; }
 body{
-  margin: 0;
-  padding: 0;
+  margin: 0; padding: 0;
   background:
     radial-gradient(1100px 700px at 50% -12%, rgba(0,120,180,.28), transparent 60%),
     radial-gradient(900px 600px at 50% 115%, rgba(0,80,140,.18), transparent 60%),
@@ -84,8 +83,7 @@ body{
 .title{
   font-family: var(--display);
   font-size: clamp(28px, 6.2vw, 56px);
-  margin: 0;
-  letter-spacing: 2px;
+  margin: 0; letter-spacing: 2px;
   color: #eafcff;
   text-shadow:
     0 0 8px var(--cyan),
@@ -115,7 +113,7 @@ body{
   perspective: 1600px;
 }
 
-/* Внутренности сейфа (видны при открытии) */
+/* Внутренности сейфа */
 .safe-inner{
   position: absolute; inset: 0; z-index: 1;
   border-radius: 22px;
@@ -137,8 +135,7 @@ body{
 .vault-note{
   position: relative;
   font-family: var(--display);
-  font-size: 20px;
-  letter-spacing: 4px;
+  font-size: 20px; letter-spacing: 4px;
   color: #b6ffb0;
   text-shadow: 0 0 18px rgba(57,255,20,.85);
 }
@@ -204,9 +201,7 @@ body{
   color: rgba(0,229,255,.28);
   text-shadow: none;
 }
-.cell.filled{
-  animation: pop .18s ease-out;
-}
+.cell.filled{ animation: pop .18s ease-out; }
 @keyframes pop{
   from{ transform: scale(1.18); }
   to{ transform: scale(1); }
@@ -302,6 +297,89 @@ body{
 }
 .safe-door.errflash{ animation: errflash .55s 2; }
 
+/* ============ ЛОКАЛЬНАЯ БЛОКИРОВКА (только на сейфе) ============ */
+.lock-local{
+  position: absolute; inset: 0; z-index: 10;
+  border-radius: 22px;
+  background: rgba(1,2,5,.93);
+  backdrop-filter: blur(2px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 8px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .3s;
+  overflow: hidden;
+}
+.lock-local.show{ opacity: 1; pointer-events: auto; }
+
+.lock-box{
+  width: 100%; max-width: 340px;
+  border: 2px solid var(--red);
+  border-radius: 16px;
+  padding: 12px 14px;
+  text-align: center;
+  background: linear-gradient(160deg, #16060a, #070305);
+  box-shadow: 0 0 24px rgba(255,45,85,.5), inset 0 0 32px rgba(255,45,85,.12);
+  animation: lockPulse 1.8s infinite;
+}
+@keyframes lockPulse{
+  0%,100%{ box-shadow: 0 0 16px rgba(255,45,85,.4), inset 0 0 32px rgba(255,45,85,.1); }
+  50%{ box-shadow: 0 0 32px rgba(255,45,85,.8), inset 0 0 32px rgba(255,45,85,.2); }
+}
+.lock-title{
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: .5px;
+  color: #ff5b78;
+  text-shadow: 0 0 10px var(--red);
+}
+.lock-sub{
+  margin-top: 2px;
+  font-size: 10px;
+  letter-spacing: .8px;
+  color: #ff9db0;
+}
+.lock-timer{
+  margin: 8px 0 4px;
+  font-family: var(--mono);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 0 0 14px var(--red), 0 0 32px rgba(255,45,85,.8);
+}
+.lock-bar{
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  border: 1px solid rgba(255,45,85,.4);
+  overflow: hidden;
+}
+.lock-bar > i{
+  display: block; height: 100%; width: 100%;
+  background: linear-gradient(90deg, #ff2d55, #ff9d00);
+  box-shadow: 0 0 10px var(--red);
+  transition: width .3s linear;
+}
+.lock-logs{
+  margin-top: 8px;
+  text-align: left;
+  font-size: 10.5px;
+  line-height: 1.35;
+  min-height: 44px;
+  max-height: 44px;
+  color: #9fe8ff;
+  overflow: hidden;
+}
+.lock-logs .log{ animation: logIn .35s both; word-break: break-word; }
+.lock-logs .sys{ color: #7fd7ff; }
+.lock-logs .warn{ color: #ffb020; }
+.lock-logs .info{ color: #c9b6ff; }
+.lock-logs .err{ color: #ff5b78; }
+@keyframes logIn{
+  from{ opacity: 0; transform: translateY(5px); }
+  to{ opacity: 1; transform: none; }
+}
+
 /* ============ ПОДСКАЗКА ============ */
 .hint{
   display: none;
@@ -376,89 +454,6 @@ body{
 
 @keyframes cardIn{
   from{ opacity: 0; transform: translateY(16px) scale(.98); }
-  to{ opacity: 1; transform: none; }
-}
-
-/* ============ ОВЕРЛЕЙ БЛОКИРОВКИ ============ */
-.overlay{
-  position: fixed; inset: 0; z-index: 60;
-  display: flex; align-items: center; justify-content: center;
-  padding: 20px;
-  background: rgba(1,2,5,.86);
-  backdrop-filter: blur(3px);
-  opacity: 0; pointer-events: none;
-  transition: opacity .35s;
-}
-.overlay.show{ opacity: 1; pointer-events: auto; }
-
-.lock-box{
-  width: min(540px, 94vw);
-  border: 2px solid var(--red);
-  border-radius: 18px;
-  padding: 22px;
-  text-align: center;
-  background: linear-gradient(160deg, #16060a, #070305);
-  box-shadow: 0 0 30px rgba(255,45,85,.5), inset 0 0 44px rgba(255,45,85,.12);
-  animation: lockPulse 1.8s infinite;
-}
-@keyframes lockPulse{
-  0%,100%{ box-shadow: 0 0 22px rgba(255,45,85,.4), inset 0 0 44px rgba(255,45,85,.1); }
-  50%{ box-shadow: 0 0 46px rgba(255,45,85,.8), inset 0 0 44px rgba(255,45,85,.2); }
-}
-.lock-title{
-  font-family: var(--display);
-  font-size: clamp(18px, 4vw, 27px);
-  letter-spacing: 1px;
-  color: #ff5b78;
-  text-shadow: 0 0 12px var(--red);
-}
-.lock-sub{
-  margin-top: 6px;
-  font-size: 13px;
-  letter-spacing: 1px;
-  color: #ff9db0;
-}
-.lock-timer{
-  margin: 18px 0 8px;
-  font-family: var(--mono);
-  font-size: clamp(46px, 11vw, 76px);
-  font-weight: 800;
-  letter-spacing: 4px;
-  color: #fff;
-  text-shadow: 0 0 18px var(--red), 0 0 44px rgba(255,45,85,.8);
-}
-.lock-bar{
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(255,255,255,.08);
-  border: 1px solid rgba(255,45,85,.4);
-  overflow: hidden;
-}
-.lock-bar > i{
-  display: block; height: 100%; width: 100%;
-  background: linear-gradient(90deg, #ff2d55, #ff9d00);
-  box-shadow: 0 0 14px var(--red);
-  transition: width .3s linear;
-}
-.lock-logs{
-  margin-top: 16px;
-  text-align: left;
-  font-size: 14px;
-  line-height: 1.6;
-  min-height: 118px;
-  color: #9fe8ff;
-  overflow: hidden;
-}
-.lock-logs .log{
-  animation: logIn .35s both;
-  word-break: break-word;
-}
-.lock-logs .sys{ color: #7fd7ff; }
-.lock-logs .warn{ color: #ffb020; }
-.lock-logs .info{ color: #c9b6ff; }
-.lock-logs .err{ color: #ff5b78; }
-@keyframes logIn{
-  from{ opacity: 0; transform: translateY(6px); }
   to{ opacity: 1; transform: none; }
 }
 
@@ -545,7 +540,6 @@ body{
 </head>
 <body>
 
-<!-- Фоновый снег и конфетти -->
 <canvas id="bgCanvas" aria-hidden="true"></canvas>
 <canvas id="confettiCanvas" aria-hidden="true"></canvas>
 <div class="scanlines" aria-hidden="true"></div>
@@ -592,6 +586,17 @@ body{
         <button class="hack-btn" id="hackBtn" disabled>ВЗЛОМАТЬ</button>
         <div class="errors">Ошибок: <b id="errCount">0</b></div>
       </div>
+
+      <!-- ЛОКАЛЬНАЯ БЛОКИРОВКА: только на сейфе -->
+      <div class="lock-local" id="lockOverlay" role="alertdialog" aria-modal="true" aria-label="Доступ запрещён">
+        <div class="lock-box">
+          <div class="lock-title">ДОСТУП ЗАПРЕЩЁН</div>
+          <div class="lock-sub">ПОПЫТКА ВЗЛОМА ЗАФИКСИРОВАНА</div>
+          <div class="lock-timer" id="lockTimer">03:00</div>
+          <div class="lock-bar"><i id="lockBar"></i></div>
+          <div class="lock-logs" id="lockLogs"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -602,17 +607,6 @@ body{
   <div class="section-title">◆ Загадки сейфа ◆</div>
   <section class="riddles" id="riddles"></section>
 </main>
-
-<!-- Оверлей блокировки -->
-<div class="overlay" id="lockOverlay" role="alertdialog" aria-modal="true" aria-label="Доступ запрещён">
-  <div class="lock-box">
-    <div class="lock-title">ДОСТУП ЗАПРЕЩЁН</div>
-    <div class="lock-sub">ПОПЫТКА ВЗЛОМА ЗАФИКСИРОВАНА</div>
-    <div class="lock-timer" id="lockTimer">03:00</div>
-    <div class="lock-bar"><i id="lockBar"></i></div>
-    <div class="lock-logs" id="lockLogs"></div>
-  </div>
-</div>
 
 <!-- Пергамент (победа) -->
 <div class="parchment-wrap" id="parchmentWrap">
@@ -631,14 +625,12 @@ body{
 const CODE = '2510';
 const LOCK_MS = 180000; // 3 минуты
 
-/* Ключи localStorage */
 const LS = {
   get(k, def){ try { const v = localStorage.getItem(k); return v === null ? def : v; } catch(e){ return def; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
   del(k){ try { localStorage.removeItem(k); } catch(e){} }
 };
 
-/* Загадки (ответы используются только для сверки, в DOM не выводятся) */
 const RIDDLES = [
   {
     text: 'Сколько пар каждой твари взял с собой на ковчег Моисей перед Всемирным потопом?',
@@ -679,17 +671,17 @@ const riddlesEl      = document.getElementById('riddles');
 /* =========================================================
    СОСТОЯНИЕ
    ========================================================= */
-let current   = '';      // введённые цифры
-let errors    = 0;       // количество ошибок
-let lockUntil = 0;       // timestamp окончания блокировки
-let opened    = false;   // сейф открыт (победа)
+let current   = '';
+let errors    = 0;
+let lockUntil = 0;
+let opened    = false;
 
 let lockTick  = null;
-let logTimer  = null;
+let logTimeout = null;
 let logIndex  = 0;
 
 /* =========================================================
-   ЗВУК (Web Audio API)
+   ЗВУК
    ========================================================= */
 let actx = null;
 
@@ -739,7 +731,6 @@ function playClick(){ tone(240, 0.05, 'triangle', 0.06, 0, 160); }
 function playBack(){ tone(300, 0.06, 'sawtooth', 0.04, 0, 170); }
 
 function playError(){
-  // Сирена: чередование двух тонов + низкий гул
   for (let i = 0; i < 4; i++){
     const up = i % 2 === 0;
     tone(up ? 460 : 720, 0.22, 'sawtooth', 0.07, i * 0.24, up ? 900 : 360);
@@ -748,11 +739,9 @@ function playError(){
 }
 
 function playSuccess(){
-  // Триумфальная арпеджио
   const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
   notes.forEach((f, i) => tone(f, 0.28, 'triangle', 0.075, i * 0.11));
   tone(1568, 1.1, 'sine', 0.05, 0.55);
-  // Низкий гул открытия двери
   tone(90, 1.2, 'sawtooth', 0.05, 0.05, 55);
 }
 
@@ -761,12 +750,11 @@ function playPaper(){
   tone(1174.66, 0.25, 'sine', 0.045, 0.1);
 }
 
-/* Пробуждаем аудио по первому взаимодействию */
 document.addEventListener('pointerdown', () => { getAudio(); }, { once: true });
 document.addEventListener('keydown', () => { getAudio(); }, { once: true });
 
 /* =========================================================
-   ФОНОВЫЙ СНЕГ (canvas)
+   СНЕГ
    ========================================================= */
 const bgCanvas = document.getElementById('bgCanvas');
 const bgCtx = bgCanvas.getContext('2d');
@@ -834,7 +822,7 @@ function snowLoop(){
 }
 
 /* =========================================================
-   КОНФЕТТИ (canvas)
+   КОНФЕТТИ
    ========================================================= */
 const confCanvas = document.getElementById('confettiCanvas');
 const confCtx = confCanvas.getContext('2d');
@@ -916,7 +904,7 @@ function confLoop(){
 }
 
 /* =========================================================
-   ПЕРЕМЕШИВАНИЕ (Fisher–Yates)
+   ЗАГАДКИ
    ========================================================= */
 function shuffle(arr){
   for (let i = arr.length - 1; i > 0; i--){
@@ -950,7 +938,7 @@ function renderRiddles(){
 }
 
 /* =========================================================
-   ИНТЕРФЕЙС СЕЙФА
+   СЕЙФ
    ========================================================= */
 function isLocked(){
   return lockUntil > Date.now();
@@ -964,7 +952,7 @@ function renderDisplay(){
         c.textContent = ch;
         c.classList.remove('placeholder');
         c.classList.remove('filled');
-        void c.offsetWidth; // перезапуск анимации
+        void c.offsetWidth;
         c.classList.add('filled');
       }
     } else {
@@ -978,7 +966,6 @@ function renderDisplay(){
   hackBtn.disabled = current.length !== 4 || opened || isLocked();
 }
 
-/* Ввод */
 function handleKey(key){
   if (opened || isLocked()) return;
 
@@ -1016,13 +1003,13 @@ function submitCode(){
 }
 
 /* =========================================================
-   БЛОКИРОВКА
+   БЛОКИРОВКА (логи каждые 5–7 секунд)
    ========================================================= */
 const LOG_POOL = [
   (n) => ({ cls: 'err',  text: '[SECURITY] Неверный код. Попытка №' + n + ' зафиксирована.' }),
   ()  => ({ cls: 'sys',  text: '[SYSTEM] Охлаждение терминала запущено...' }),
   ()  => ({ cls: 'warn', text: '[WARN] Сотрудник охраны уже выехал (шутка, но мы записали).' }),
-  ()  => ({ cls: 'info', text: '[INFO] Пока ждёшь — перечитай загадки ещё раз.' }),
+  ()  => ({ cls: 'info', text: '[INFO] Пока ждёшь — перечитай загадки ниже.' }),
   ()  => ({ cls: 'sys',  text: '[SYSTEM] Снег за окном усиливается. Терпение — ключ к сейфу.' }),
   ()  => ({ cls: 'warn', text: '[WARN] Обнаружена попытка подкупить сейф. Отклонено.' }),
   ()  => ({ cls: 'sys',  text: '[SYSTEM] Логи пишутся в трёх копиях. Мы всё видим.' }),
@@ -1040,24 +1027,31 @@ function addLog(){
   div.textContent = msg.text;
   lockLogsEl.appendChild(div);
 
-  while (lockLogsEl.children.length > 5){
+  while (lockLogsEl.children.length > 3){
     lockLogsEl.removeChild(lockLogsEl.firstChild);
   }
+}
+
+function scheduleNextLog(){
+  const delay = 5000 + Math.random() * 2000; // 5–7 секунд
+  logTimeout = setTimeout(() => {
+    if (!lockOverlay.classList.contains('show')) return;
+    addLog();
+    scheduleNextLog();
+  }, delay);
 }
 
 function startLogs(){
   lockLogsEl.innerHTML = '';
   logIndex = 0;
   addLog();
-
-  if (logTimer) clearInterval(logTimer);
-  logTimer = setInterval(addLog, 2400);
+  scheduleNextLog();
 }
 
 function stopLogs(){
-  if (logTimer){
-    clearInterval(logTimer);
-    logTimer = null;
+  if (logTimeout){
+    clearTimeout(logTimeout);
+    logTimeout = null;
   }
 }
 
@@ -1068,6 +1062,7 @@ function startLockdown(){
   if (lockTick) clearInterval(lockTick);
   lockTick = setInterval(updateLockUI, 250);
 
+  stopLogs();
   startLogs();
 }
 
@@ -1105,7 +1100,6 @@ function finishLockdown(){
   renderDisplay();
 }
 
-/* Неверная попытка */
 function wrongAttempt(){
   errors++;
   LS.set('vault_errors', String(errors));
@@ -1121,14 +1115,16 @@ function wrongAttempt(){
   void safeDoor.offsetWidth;
   safeDoor.classList.add('shake', 'errflash');
 
-  // Блокировка
   lockUntil = Date.now() + LOCK_MS;
   LS.set('vault_lockUntil', String(lockUntil));
 
   current = '';
   renderDisplay();
 
-  startLockdown();
+  // Даём увидеть тряску 0.3 сек, затем показываем блокировку
+  setTimeout(() => {
+    if (isLocked()) startLockdown();
+  }, 300);
 
   setTimeout(() => {
     safeDoor.classList.remove('shake', 'errflash');
@@ -1218,13 +1214,9 @@ restartBtn.addEventListener('click', () => {
   resetAll();
 });
 
-/* Физическая клавиатура */
 window.addEventListener('keydown', (e) => {
-  // Если открыт пергамент — Enter перезапускает
   if (parchmentWrap.classList.contains('show')){
-    if (e.key === 'Enter'){
-      resetAll();
-    }
+    if (e.key === 'Enter') resetAll();
     return;
   }
 
@@ -1254,7 +1246,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-/* Ресайз */
 window.addEventListener('resize', () => {
   resizeBg();
   resizeConf();
